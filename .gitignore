@@ -1,0 +1,57 @@
+# Environment variables
+.env
+
+# Session files
+session_*.json
+session_kreativlabs.id.json
+
+# Log files
+dm_log.json
+dm_log_en.json
+*.log
+
+# Backup files
+*_backup.txt
+*_old.txt
+target_accounts_backup.txt
+target_accounts_international_old.txt
+
+# Details files (contains user info)
+*_details.json
+target_accounts_international_details.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db

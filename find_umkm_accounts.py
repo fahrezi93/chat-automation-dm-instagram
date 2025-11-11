@@ -1,0 +1,204 @@
+"""
+Script untuk mencari dan mengumpulkan username Instagram UMKM
+Berdasarkan hashtag dan kategori bisnis
+"""
+
+import os
+import time
+import random
+from instagrapi import Client
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class UMKMFinder:
+    def __init__(self):
+        self.client = Client()
+        self.username = os.getenv('INSTAGRAM_USERNAME')
+        self.password = os.getenv('INSTAGRAM_PASSWORD')
+        
+        # Hashtag untuk mencari UMKM
+        self.hashtags = [
+            'umkmindonesia',
+            'umkmlokal',
+            'umkmjakarta',
+            'umkmbandung',
+            'umkmsurabaya',
+            'tokokue',
+            'tokokuejakarta',
+            'bajulokal',
+            'fashionlokal',
+            'kulinerjakarta',
+            'kulinerbandung',
+            'warungkopi',
+            'kopilokal',
+            'makananlokal',
+            'jajananlokal',
+            'oleholehlokal',
+            'kerajinanlokal',
+            'handmadeindonesia',
+            'produklokal',
+            'brandlokal'
+        ]
+    
+    def login(self):
+        """Login ke Instagram"""
+        try:
+            print(f"🔐 Logging in sebagai {self.username}...")
+            session_file = f"session_{self.username}.json"
+            
+            if os.path.exists(session_file):
+                self.client.load_settings(session_file)
+            
+            self.client.login(self.username, self.password)
+            self.client.dump_settings(session_file)
+            print("✅ Login berhasil!")
+            return True
+        except Exception as e:
+            print(f"❌ Login gagal: {e}")
+            return False
+    
+    def find_accounts_by_hashtag(self, hashtag: str, limit: int = 20):
+        """Cari akun berdasarkan hashtag"""
+        try:
+            print(f"\n🔍 Mencari di #{hashtag}...")
+            
+            # Get posts from hashtag
+            medias = self.client.hashtag_medias_recent(hashtag, amount=limit)
+            
+            accounts = []
+            for media in medias:
+                user = media.user
+                username = user.username
+                
+                # Get user info safely with getattr
+                is_verified = getattr(user, 'is_verified', False)
+                follower_count = getattr(user, 'follower_count', 0)
+                full_name = getattr(user, 'full_name', username)
+                is_business = getattr(user, 'is_business', False)
+                
+                # Filter: hanya ambil akun yang bukan verified (biasanya UMKM kecil)
+                # dan follower < 100k (indikasi UMKM kecil-menengah)
+                if not is_verified and follower_count < 100000:
+                    accounts.append({
+                        'username': username,
+                        'full_name': full_name,
+                        'followers': follower_count,
+                        'is_business': is_business,
+                        'category': getattr(user, 'category_name', 'N/A')
+                    })
+            
+            print(f"✅ Ditemukan {len(accounts)} akun potensial")
+            return accounts
+            
+        except Exception as e:
+            print(f"❌ Error mencari #{hashtag}: {e}")
+            return []
+    
+    def find_umkm_accounts(self, total_target: int = 50):
+        """Cari akun UMKM dari berbagai hashtag"""
+        print("=" * 60)
+        print("🔍 UMKM Account Finder")
+        print("=" * 60)
+        
+        if not self.login():
+            return []
+        
+        all_accounts = {}  # Use dict to avoid duplicates
+        
+        for hashtag in self.hashtags:
+            if len(all_accounts) >= total_target:
+                break
+            
+            accounts = self.find_accounts_by_hashtag(hashtag, limit=15)
+            
+            for acc in accounts:
+                if acc['username'] not in all_accounts:
+                    all_accounts[acc['username']] = acc
+            
+            # Delay to avoid rate limit
+            delay = random.randint(5, 10)
+            print(f"⏳ Tunggu {delay} detik...")
+            time.sleep(delay)
+            
+            if len(all_accounts) >= total_target:
+                break
+        
+        return list(all_accounts.values())
+    
+    def save_to_file(self, accounts, filename='target_accounts.txt'):
+        """Simpan username ke file"""
+        try:
+            # Backup existing file if exists
+            if os.path.exists(filename):
+                backup_file = filename.replace('.txt', '_backup.txt')
+                with open(filename, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                with open(backup_file, 'w', encoding='utf-8') as f:
+                    f.write(content)
+                print(f"📋 Backup file lama ke {backup_file}")
+            
+            # Write new accounts
+            with open(filename, 'w', encoding='utf-8') as f:
+                f.write("# Daftar akun Instagram UMKM\n")
+                f.write("# Auto-generated by find_umkm_accounts.py\n")
+                f.write(f"# Total: {len(accounts)} akun\n\n")
+                
+                for acc in accounts:
+                    f.write(f"{acc['username']}\n")
+            
+            print(f"\n✅ Berhasil simpan {len(accounts)} username ke {filename}")
+            
+            # Save detailed info to CSV
+            csv_file = filename.replace('.txt', '_detail.csv')
+            with open(csv_file, 'w', encoding='utf-8') as f:
+                f.write("username,full_name,followers,is_business,category\n")
+                for acc in accounts:
+                    f.write(f"{acc['username']},{acc['full_name']},{acc['followers']},{acc['is_business']},{acc['category']}\n")
+            
+            print(f"✅ Detail info disimpan ke {csv_file}")
+            
+        except Exception as e:
+            print(f"❌ Error menyimpan file: {e}")
+    
+    def display_accounts(self, accounts):
+        """Tampilkan daftar akun yang ditemukan"""
+        print("\n" + "=" * 60)
+        print(f"📊 DITEMUKAN {len(accounts)} AKUN UMKM")
+        print("=" * 60)
+        
+        for i, acc in enumerate(accounts, 1):
+            print(f"\n{i}. @{acc['username']}")
+            print(f"   Nama: {acc['full_name']}")
+            print(f"   Followers: {acc['followers']:,}")
+            print(f"   Business: {'Ya' if acc['is_business'] else 'Tidak'}")
+            print(f"   Kategori: {acc['category']}")
+
+
+def main():
+    finder = UMKMFinder()
+    
+    # Cari 50 akun UMKM
+    print("🎯 Target: 50 akun UMKM")
+    accounts = finder.find_umkm_accounts(total_target=50)
+    
+    if accounts:
+        # Tampilkan hasil
+        finder.display_accounts(accounts)
+        
+        # Simpan ke file
+        finder.save_to_file(accounts)
+        
+        print("\n" + "=" * 60)
+        print("✅ SELESAI!")
+        print("=" * 60)
+        print("📝 File yang dibuat:")
+        print("   - target_accounts.txt (untuk bot DM)")
+        print("   - target_accounts_detail.csv (info lengkap)")
+        print("\n🚀 Sekarang kamu bisa jalankan: python instagram_dm_bot.py")
+    else:
+        print("\n❌ Tidak ada akun yang ditemukan")
+
+
+if __name__ == "__main__":
+    main()
